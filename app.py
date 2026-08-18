@@ -24,6 +24,28 @@ RISK_FREE_RATE = 0.035  # 3.5 % annualized
 BENCHMARK_TICKER = "SPY"
 DEFAULT_TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN"]
 
+MODEL_PORTFOLIOS: dict[str, dict[str, float]] = {
+    "Custom": {},
+    "Bogleheads 3-Fund": {
+        "VTI": 60.0,   # Total US Stock Market
+        "VXUS": 30.0,  # Total International Stock
+        "BND": 10.0,   # Total US Bond Market
+    },
+    "All-Weather (Ray Dalio)": {
+        "VTI": 30.0,   # US Equities
+        "TLT": 40.0,   # Long-Term Treasuries
+        "IEI": 15.0,   # Intermediate Treasuries
+        "GLD": 7.5,    # Gold
+        "DBC": 7.5,    # Commodities
+    },
+    "Tech Heavyweight": {
+        "AAPL": 25.0,  # Apple
+        "MSFT": 25.0,  # Microsoft
+        "GOOGL": 25.0, # Alphabet
+        "NVDA": 25.0,  # Nvidia
+    },
+}
+
 # ──────────────────────────────────────────────
 # Page config
 # ──────────────────────────────────────────────
@@ -110,9 +132,104 @@ def portfolio_beta(
 # ──────────────────────────────────────────────
 st.sidebar.title("⚙️  Portfolio Settings")
 
+# ── Quick Start: Model Portfolios ──
+st.sidebar.subheader("📋  Quick Start")
+
+
+def _on_model_change():
+    """Populate tickers and weights from the selected model portfolio."""
+    name = st.session_state._model_select
+    if name != "Custom":
+        model = MODEL_PORTFOLIOS[name]
+        st.session_state._ticker_input = ", ".join(model.keys())
+        st.session_state._active_preset = dict(model)
+        for tkr, w in model.items():
+            st.session_state[f"_w_{tkr}"] = w
+    else:
+        st.session_state._ticker_input = ", ".join(DEFAULT_TICKERS)
+        st.session_state._active_preset = {}
+        equal_w = round(100.0 / len(DEFAULT_TICKERS), 1)
+        for tkr in DEFAULT_TICKERS:
+            st.session_state[f"_w_{tkr}"] = equal_w
+
+
+st.sidebar.selectbox(
+    "Model Portfolio",
+    options=list(MODEL_PORTFOLIOS.keys()),
+    key="_model_select",
+    on_change=_on_model_change,
+    help="Select a pre-built allocation strategy or choose **Custom**.",
+)
+
+# ── CSV / Excel Upload ──
+uploaded_file = st.sidebar.file_uploader(
+    "📁  Or upload a portfolio file",
+    type=["csv", "xlsx", "xls"],
+    help=(
+        "File must contain a **Ticker** column and a **Weight** (%) column. "
+        "A **Shares** or **Allocation** column is also accepted as the weight."
+    ),
+)
+
+if uploaded_file is not None:
+    file_id = f"{uploaded_file.name}_{uploaded_file.size}"
+    if st.session_state.get("_last_csv_id") != file_id:
+        st.session_state._last_csv_id = file_id
+        try:
+            if uploaded_file.name.endswith((".xlsx", ".xls")):
+                df_upload = pd.read_excel(uploaded_file)
+            else:
+                df_upload = pd.read_csv(uploaded_file)
+
+            df_upload.columns = df_upload.columns.str.strip().str.lower()
+
+            # Identify weight column (accept several common names)
+            weight_col = None
+            for candidate in ("weight", "shares", "allocation", "pct", "%"):
+                if candidate in df_upload.columns:
+                    weight_col = candidate
+                    break
+
+            if "ticker" in df_upload.columns and weight_col is not None:
+                csv_map: dict[str, float] = {}
+                for _, row in df_upload.iterrows():
+                    t = str(row["ticker"]).strip().upper()
+                    w = float(row[weight_col])
+                    if t:
+                        csv_map[t] = round(w, 1)
+                if csv_map:
+                    st.session_state._ticker_input = ", ".join(csv_map.keys())
+                    st.session_state._active_preset = dict(csv_map)
+                    for tkr, w in csv_map.items():
+                        st.session_state[f"_w_{tkr}"] = w
+                    st.sidebar.success(
+                        f"✅ Loaded {len(csv_map)} assets from **{uploaded_file.name}**"
+                    )
+                else:
+                    st.sidebar.error("No valid rows found in the uploaded file.")
+            else:
+                found_cols = ", ".join(df_upload.columns.str.title())
+                st.sidebar.error(
+                    f"Need **Ticker** + **Weight** columns. Found: {found_cols}"
+                )
+        except Exception as exc:
+            st.sidebar.error(f"Error reading file: {exc}")
+    else:
+        st.sidebar.info(f"📄  Using **{uploaded_file.name}**")
+
+st.sidebar.markdown("---")
+
+# ── Tickers ──
+st.sidebar.subheader("📈  Portfolio Composition")
+
+if "_ticker_input" not in st.session_state:
+    st.session_state._ticker_input = ", ".join(DEFAULT_TICKERS)
+if "_active_preset" not in st.session_state:
+    st.session_state._active_preset = {}
+
 tickers_input = st.sidebar.text_input(
     "Ticker symbols (comma-separated)",
-    value=", ".join(DEFAULT_TICKERS),
+    key="_ticker_input",
     help="Enter stock tickers separated by commas, e.g. AAPL, MSFT, TSLA",
 )
 tickers: list[str] = [
@@ -145,16 +262,18 @@ if start_date >= end_date:
 st.sidebar.markdown("---")
 st.sidebar.subheader("⚖️  Portfolio Weights (%)")
 
+preset = st.session_state.get("_active_preset", {})
 raw_weights: dict[str, float] = {}
 for ticker in tickers:
-    default = round(100.0 / len(tickers), 1)
+    default_w = preset.get(ticker, round(100.0 / len(tickers), 1))
     raw_weights[ticker] = st.sidebar.slider(
         ticker,
         min_value=0.0,
         max_value=100.0,
-        value=default,
+        value=default_w,
         step=0.5,
         format="%.1f%%",
+        key=f"_w_{ticker}",
     )
 
 total_weight = sum(raw_weights.values())

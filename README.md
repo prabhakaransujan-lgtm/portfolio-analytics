@@ -12,7 +12,7 @@ Managing an investment portfolio requires more than just picking stocks. It dema
 
 This tool lets users:
 
-1. **Define a portfolio** — choose any combination of publicly traded stocks and assign custom weights.
+1. **Define a portfolio** — choose any combination of publicly traded stocks and assign custom weights, pick a pre-built model portfolio, or upload a CSV/Excel file.
 2. **Backtest it** — analyze historical performance over a user-selected date range.
 3. **Benchmark it** — compare every metric side-by-side against the S&P 500 (SPY).
 4. **Understand risk** — go beyond simple returns to examine volatility, drawdowns, beta exposure, and risk-adjusted performance (Sharpe Ratio).
@@ -26,6 +26,8 @@ The entire application runs locally in a web browser via Streamlit and fetches l
 | Feature | Description |
 |---|---|
 | **Custom Portfolio Builder** | Enter any number of ticker symbols; adjust weights with interactive sliders (validated to 100 %). |
+| **Model Portfolios** | One-click presets — Bogleheads 3-Fund, All-Weather (Ray Dalio), and Tech Heavyweight — that auto-fill tickers and weights. |
+| **CSV / Excel Upload** | Upload a `.csv` or `.xlsx` file with **Ticker** and **Weight** columns to instantly populate the dashboard. |
 | **Live Market Data** | Fetches historical adjusted-close prices in real time via yfinance with intelligent caching. |
 | **Institutional-Grade Metrics** | Annualized Return, Annualized Volatility, Sharpe Ratio, Maximum Drawdown, and Portfolio Beta. |
 | **Cumulative Growth Chart** | Interactive Plotly line chart showing growth of $1 invested — portfolio vs. S&P 500. |
@@ -44,6 +46,7 @@ The entire application runs locally in a web browser via Streamlit and fetches l
 | Data Manipulation | [Pandas](https://pandas.pydata.org/) · [NumPy](https://numpy.org/) |
 | Market Data | [yfinance](https://github.com/ranaroussi/yfinance) |
 | Visualization | [Plotly](https://plotly.com/python/) |
+| Excel Support | [openpyxl](https://openpyxl.readthedocs.io/) |
 | Language | Python 3.10+ |
 
 ---
@@ -75,6 +78,34 @@ streamlit run app.py
 ```
 
 The dashboard will open automatically in your default browser at **http://localhost:8501**.
+
+---
+
+## 📋 Model Portfolios
+
+Instead of building a portfolio from scratch, select one of the pre-loaded allocation strategies from the **Model Portfolio** dropdown in the sidebar:
+
+| Portfolio | Tickers | Allocation |
+|---|---|---|
+| **Bogleheads 3-Fund** | VTI, VXUS, BND | 60 / 30 / 10 % |
+| **All-Weather (Ray Dalio)** | VTI, TLT, IEI, GLD, DBC | 30 / 40 / 15 / 7.5 / 7.5 % |
+| **Tech Heavyweight** | AAPL, MSFT, GOOGL, NVDA | 25 / 25 / 25 / 25 % |
+
+Selecting a preset instantly fills the ticker input and weight sliders. You can further tweak the weights after loading.
+
+---
+
+## 📁 CSV / Excel Upload
+
+You can upload a `.csv` or `.xlsx` file to populate your portfolio in one step. The file should have two columns:
+
+| Ticker | Weight |
+|---|---|
+| AAPL | 40 |
+| MSFT | 30 |
+| TSLA | 30 |
+
+The **Weight** column should contain percentage values (e.g., `40` for 40 %). The following column names are also accepted: `Shares`, `Allocation`, `Pct`, `%`.
 
 ---
 
